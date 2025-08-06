@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Рука и печенье</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #FFEEDD;
+            font-family: 'Arial', sans-serif;
+            touch-action: manipulation;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #game-header {
+            margin: 10px 0;
+            text-align: center;
+        }
+        #score {
+            font-size: 24px;
+            color: #E67E22;
+            font-weight: bold;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            aspect-ratio: 1/1;
+            margin: 0 auto;
+        }
+        #game-canvas {
+            display: block;
+            background: #FFF9F0;
+            border: 3px solid #D35400;
+            border-radius: 10px;
+            width: 100%;
+            height: 100%;
+        }
+        #mobile-controls {
+            display: grid;
+            grid-template-areas:
+                ". up ."
+                "left . right"
+                ". down .";
+            gap: 15px;
+            margin: 20px auto;
+            max-width: 300px;
+        }
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            background: #E67E22;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        #up { grid-area: up; }
+        #left { grid-area: left; }
+        #right { grid-area: right; }
+        #down { grid-area: down; }
+
+        @media (min-width: 768px) {
+            #mobile-controls {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-header">
+        <h1 style="color: #D35400;">Рука и печенье</h1>
+        <div id="score">Счёт: 0</div>
+    </div>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+    </div>
+    <div id="mobile-controls">
+        <button id="up" class="control-btn">↑</button>
+        <button id="left" class="control-btn">←</button>
+        <button id="right" class="control-btn">→</button>
+        <button id="down" class="control-btn">↓</button>
+    </div>
+
+    <script>
+        // Инициализация
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Размеры
+        function resizeCanvas() {
+            const size = Math.min(window.innerWidth - 40, 400);
+            canvas.width = size;
+            canvas.height = size;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Игровые переменные
+        const handSize = 40;
+        let score = 0;
+        let hand = { x: canvas.width/2, y: canvas.height/2, speed: 6 };
+        let cookies = [];
+        let lastCookieTime = 0;
+        let cookieInterval = 1500;
+
+        // Типы печенья
+        const cookieTypes = [
+            { color: '#8B4513', points: 10, radius: 12 }, // Обычное
+            { color: '#D2691E', points: 20, radius: 15 }, // Шоколадное
+            { color: '#A0522D', points: 30, radius: 10 }  // Имбирное
+        ];
+
+        // Управление
+        const keys = { ArrowUp: false, ArrowLeft: false, ArrowRight: false, ArrowDown: false };
+        
+        document.getElementById('up').addEventListener('touchstart', () => keys.ArrowUp = true);
+        document.getElementById('left').addEventListener('touchstart', () => keys.ArrowLeft = true);
+        document.getElementById('right').addEventListener('touchstart', () => keys.ArrowRight = true);
+        document.getElementById('down').addEventListener('touchstart', () => keys.ArrowDown = true);
+        
+        document.getElementById('up').addEventListener('touchend', () => keys.ArrowUp = false);
+        document.getElementById('left').addEventListener('touchend', () => keys.ArrowLeft = false);
+        document.getElementById('right').addEventListener('touchend', () => keys.ArrowRight = false);
+        document.getElementById('down').addEventListener('touchend', () => keys.ArrowDown = false);
+
+        document.addEventListener('keydown', (e) => keys[e.key] = true);
+        document.addEventListener('keyup', (e) => keys[e.key] = false);
+
+        // Игровой цикл
+        function gameLoop(timestamp) {
+            // Очистка
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Генерация печенья
+            if (timestamp - lastCookieTime > cookieInterval) {
+                const type = Math.floor(Math.random() * cookieTypes.length);
+                cookies.push({
+                    x: Math.random() * (canvas.width - 40) + 20,
+                    y: Math.random() * (canvas.height - 40) + 20,
+                    type: type,
+                    rotation: Math.random() * Math.PI * 2
+                });
+                lastCookieTime = timestamp;
+            }
+
+            // Движение руки
+            if (keys.ArrowUp && hand.y > 0) hand.y -= hand.speed;
+            if (keys.ArrowDown && hand.y < canvas.height - handSize) hand.y += hand.speed;
+            if (keys.ArrowLeft && hand.x > 0) hand.x -= hand.speed;
+            if (keys.ArrowRight && hand.x < canvas.width - handSize) hand.x += hand.speed;
+
+            // Отрисовка печенья
+            cookies.forEach((cookie, index) => {
+                const type = cookieTypes[cookie.type];
+                
+                // Основа
+                ctx.save();
+                ctx.translate(cookie.x, cookie.y);
+                ctx.rotate(cookie.rotation);
+                ctx.fillStyle = type.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, type.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Узор
+                ctx.fillStyle = '#5D4037';
+                for (let i = 0; i < 3; i++) {
+                    const angle = (Math.PI * 2 / 3) * i;
+                    ctx.beginPath();
+                    ctx.arc(
+                        Math.cos(angle) * (type.radius / 2),
+                        Math.sin(angle) * (type.radius / 2),
+                        2, 0, Math.PI * 2
+                    );
+                    ctx.fill();
+                }
+                ctx.restore();
+                
+                // Вращение
+                cookie.rotation += 0.02;
+                
+                // Проверка сбора
+                const dist = Math.sqrt(
+                    Math.pow(hand.x + handSize/2 - cookie.x, 2) + 
+                    Math.pow(hand.y + handSize/2 - cookie.y, 2)
+                );
+                
+                if (dist < handSize/2 + type.radius) {
+                    score += type.points;
+                    document.getElementById('score').textContent = `Счёт: ${score}`;
+                    cookies.splice(index, 1);
+                }
+            });
+
+            // Отрисовка руки
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(hand.x, hand.y, handSize, handSize);
+            
+            // Пальцы
+            const fingerWidth = handSize / 4;
+            for (let i = 0; i < 4; i++) {
+                ctx.fillRect(
+                    hand.x + i * fingerWidth, 
+                    hand.y - fingerWidth, 
+                    fingerWidth, 
+                    fingerWidth
+                );
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Старт игры
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
